@@ -150,17 +150,26 @@ function detectLanIp() {
   return found.length ? found[0].address : '';
 }
 
-const LAN_BASE = (() => {
-  const fileV = (() => { try { return fs.readFileSync(path.join(HERE, "public-base-url.txt"), "utf8").split(/\r?\n/).map((x) => x.trim()).find(Boolean) || ""; } catch { return ""; } })();
-  const chosen = (process.env.PUBLIC_BASE_URL || fileV || "").trim();
-  if (chosen) return chosen.replace(/\/+$/, "");
+// Resolve on every request so a DHCP IP change takes effect without a restart.
+function resolveBaseUrl() {
+  let fileV = '';
+  try {
+    fileV = fs.readFileSync(path.join(HERE, 'public-base-url.txt'), 'utf8')
+      .split(/\r?\n/).map((x) => x.trim()).find(Boolean) || '';
+  } catch { /* no file */ }
+  const chosen = (process.env.PUBLIC_BASE_URL || fileV || '').trim();
+  if (chosen) return chosen.replace(/\/+$/, '');
   const ip = detectLanIp();
   return ip ? `http://${ip}:${PORT}` : '';
-})();
+}
 
 // Always hand out the LAN address in QR codes / links, even when the page was
 // opened on 127.0.0.1 or localhost (a phone cannot open those).
-const env = { DB: new D1(DB_FILE), ASSETS, PUBLIC_BASE_URL: LAN_BASE };
+const env = {
+  DB: new D1(DB_FILE),
+  ASSETS,
+  get PUBLIC_BASE_URL() { return resolveBaseUrl(); },
+};
 const ACCESS_LOG = process.env.CALL_ACCESS_LOG !== '0';
 
 /* ------------------------------------------------------------------ */
